@@ -29,7 +29,7 @@
         -280
       ],
       "parameters": {
-        "content": "## 2. The AI Agent\nThe agent **decides** which tools to call and in which order, guided by its system message (open the node: Options > System Message).\nThe **chat model** is gpt-5-mini from SAP AI Core (change it in the model node: any name from litellm.config.yaml), reached through the local LiteLLM proxy (`npm run llm`).\n**Memory** keeps the last 10 messages, so follow-up questions work.",
+        "content": "## 2. The AI Agent\nThe agent **decides** which tools to call and in which order, guided by its system message (open the node: Options > System Message).\nThe **chat model** is gpt-5.2 from SAP AI Core (change it in the model node: any name from litellm.config.yaml), reached through the local LiteLLM proxy (`npm run llm`).\n**Memory** keeps the last 10 messages, so follow-up questions work.",
         "width": 440,
         "height": 260,
         "color": 5
@@ -97,7 +97,7 @@
         "model": {
           "__rl": true,
           "mode": "id",
-          "value": "gpt-5-mini"
+          "value": "gpt-5.2"
         },
         "responsesApiEnabled": false,
         "options": {}

@@ -119,7 +119,7 @@ Expected result: 4 price, 3 quantity, 3 missing GR, 2 multiple, 1 no variance (i
 
 1. Check that `npm run llm` is running (second terminal).
 2. Open the **AP assistant** node and read the **system message** together: role, rules ("never invent data"), the 5 % tolerance, the answer format. This is the agent's job description.
-3. **SAP AI Core model:** an *OpenAI Chat Model* node whose credential points to the local LiteLLM proxy instead of OpenAI. The model is `gpt-5-mini` deployed in SAP AI Core. Explain the architecture diagram from the README in one sentence: n8n speaks OpenAI, LiteLLM translates to SAP AI Core (OAuth, resource group, orchestration).
+3. **SAP AI Core model:** an *OpenAI Chat Model* node whose credential points to the local LiteLLM proxy instead of OpenAI. The model is `gpt-5.2` from SAP AI Core. Explain the architecture diagram from the README in one sentence: n8n speaks OpenAI, LiteLLM translates to SAP AI Core (OAuth, resource group, orchestration).
 4. **Tools:** four HTTP Request tools against the mock S/4. Each has a *description* (when to use it) and uses `$fromAI('invoice', ...)` so the model fills in the parameter.
 5. Click **Open chat** and ask: *Why is invoice 5105600302 blocked?* Open the **Logs** panel: the agent called *Get supplier invoice*, then *Get PO item* and *Get goods receipts*, then answered with the numbers.
 6. Follow-up: *Draft a short email to the supplier.* Memory remembers the invoice, and the agent calls *Get supplier* to find the email address.
@@ -127,7 +127,7 @@ Expected result: 4 price, 3 quantity, 3 missing GR, 2 multiple, 1 no variance (i
 
 **Exercises:**
 - Ask about `5105600305` (missing GR) and `5105600308` (two issues).
-- Change the model to `claude-sonnet` or `gpt-5` in the model node and compare answers.
+- Change the model to `gpt-5-mini` (faster), `claude-sonnet` or `gemini-2.5-flash` in the model node and compare answers.
 - Remove a tool and see how the answer changes. Tighten the system message.
 - Publish the workflow: the Chat node shows a hosted chat URL you can open in a new tab.
 

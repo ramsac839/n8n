@@ -4,6 +4,9 @@
 # Models below are the ones deployed in the training AI Core resource group.
 # model_name = the name n8n uses; litellm_params.model = sap/<model name in your AI Core resource group>.
 model_list:
+  - model_name: gpt-5.2
+    litellm_params:
+      model: sap/gpt-5.2
   - model_name: gpt-5
     litellm_params:
       model: sap/gpt-5

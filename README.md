@@ -86,7 +86,7 @@ It should print `Using AI Core service key from key.json` and `Uvicorn running o
 n8n AI Agent ──OpenAI API──▶ LiteLLM proxy (127.0.0.1:4000) ──OAuth + orchestration──▶ SAP AI Core (Generative AI Hub)
 ```
 
-n8n's chat model nodes speak the OpenAI API with a fixed API key. SAP AI Core needs an OAuth token that expires, a resource group header and its own URLs. The LiteLLM proxy (`litellm.config.yaml`) handles all of that and offers the AI Core models under simple names: `gpt-5`, `gpt-5-mini`, `gpt-4o`, `claude-sonnet`, `gemini-2.5-flash`. To add a model, add an entry with `model: sap/<model name as deployed in AI Core>`. `litellm_hooks.py` fixes one small message-format difference between n8n and SAP's orchestration service.
+n8n's chat model nodes speak the OpenAI API with a fixed API key. SAP AI Core needs an OAuth token that expires, a resource group header and its own URLs. The LiteLLM proxy (`litellm.config.yaml`) handles all of that and offers the AI Core models under simple names: `gpt-5.2`, `gpt-5`, `gpt-5-mini`, `gpt-4o`, `claude-sonnet`, `gemini-2.5-flash`. To add a model, add an entry with `model: sap/<model name as deployed in AI Core>`. `litellm_hooks.py` fixes one small message-format difference between n8n and SAP's orchestration service.
 
 ## 4. What's in the box
 
