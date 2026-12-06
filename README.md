@@ -20,7 +20,7 @@ The trainer handout with the session plan, talking points and exercises is in [d
 |------|---------|-----|--------|
 | **Node.js** | **24 LTS or newer** (n8n 2.x refuses older versions) | Runs n8n and the mock S/4 API | https://nodejs.org (LTS installer) or `winget install OpenJS.NodeJS.LTS` |
 | **Git** | any recent | Clone this repository | https://git-scm.com or `winget install Git.Git` |
-| **Python** | **3.11 or newer** | Runs the LiteLLM proxy for SAP AI Core (workflow 4 only) | https://www.python.org/downloads (on Windows tick *Add python.exe to PATH*) or `winget install Python.Python.3.13` |
+| **uv** (recommended) **or Python 3.11+** | any recent uv | Runs the LiteLLM proxy for SAP AI Core (workflow 4 only). With uv you don't need to install Python: uv downloads it. | uv: `winget install astral-sh.uv` (Mac: `brew install uv`), see https://docs.astral.sh/uv/. Python: https://www.python.org/downloads (tick *Add python.exe to PATH*) |
 | A modern browser | Chrome, Edge or Firefox | n8n editor | |
 
 Check what you have:
@@ -29,7 +29,7 @@ Check what you have:
 node -v      # must print v24.x or higher
 npm -v
 git --version
-python --version   # Windows: py -3 --version
+uv --version       # or: python --version (Windows: py -3 --version)
 ```
 
 > Using nvm? This repo has an `.nvmrc`, so `nvm install && nvm use` picks Node 24.
@@ -148,6 +148,6 @@ It needs Basic auth (`TRAINEE` / `Welcome1` by default, see `.env`). The data ha
 | Workflow 4: 401 / "invalid client" in the LiteLLM terminal | `key.json` is wrong or the key was rotated. Get the current key from your trainer. |
 | Workflow 4: "Error in workflow" in the chat | Open the workflow's **Executions** tab: the red node shows the real error. |
 | Error report never appears in `outbox` | Error workflows only run for published (production) runs, not when you click *Execute* in the editor. `npm run setup` publishes *00 - Error handler*. |
-| `Python 3.11 or newer was not found` | Install Python (see above), tick *Add to PATH*, open a new terminal. |
+| `Python 3.11 or newer was not found, and uv is not installed` | Install uv (`winget install astral-sh.uv`), open a **new** terminal, run `npm run llm:install` again. |
 | Corporate proxy blocks `npm ci` | `npm config set proxy http://your-proxy:port` and `npm config set https-proxy http://your-proxy:port` |
 | I broke a workflow | `npm run setup` re-imports the original course workflows (your other workflows stay). |

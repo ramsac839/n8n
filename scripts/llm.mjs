@@ -15,9 +15,10 @@ function findPython() {
     const r = spawnSync(cmd[0], [...cmd.slice(1), '-c', 'import sys; print(sys.version_info >= (3, 11))'], { encoding: 'utf8' });
     if (r.status === 0 && r.stdout.trim() === 'True') return cmd;
   }
-  console.error('Python 3.11 or newer was not found. Install it (see README) and try again.');
-  process.exit(1);
+  return null;
 }
+
+const hasUv = () => spawnSync('uv', ['--version'], { encoding: 'utf8' }).status === 0;
 
 function run(cmd, args) {
   const r = spawnSync(cmd, args, { stdio: 'inherit', cwd: root });
@@ -26,13 +27,28 @@ function run(cmd, args) {
 
 const action = process.argv[2];
 if (action === 'install') {
-  if (!fs.existsSync(venvBin('python'))) {
-    const py = findPython();
-    console.log('Creating Python virtual environment in .venv ...');
-    run(py[0], [...py.slice(1), '-m', 'venv', venv]);
+  const requirements = path.join(root, 'requirements.txt');
+  if (hasUv()) {
+    // uv downloads a suitable Python by itself if none is installed.
+    if (!fs.existsSync(venvBin('python'))) {
+      console.log('Creating Python virtual environment in .venv with uv ...');
+      run('uv', ['venv', venv, '--python', '3.12']);
+    }
+    run('uv', ['pip', 'install', '--python', venvBin('python'), '-r', requirements]);
+  } else {
+    if (!fs.existsSync(venvBin('python'))) {
+      const py = findPython();
+      if (!py) {
+        console.error('Python 3.11 or newer was not found, and uv is not installed.');
+        console.error('Easiest fix: install uv (https://docs.astral.sh/uv/, Windows: winget install astral-sh.uv), open a new terminal, and run this again.');
+        process.exit(1);
+      }
+      console.log('Creating Python virtual environment in .venv ...');
+      run(py[0], [...py.slice(1), '-m', 'venv', venv]);
+    }
+    run(venvBin('python'), ['-m', 'pip', 'install', '--upgrade', 'pip']);
+    run(venvBin('python'), ['-m', 'pip', 'install', '-r', requirements]);
   }
-  run(venvBin('python'), ['-m', 'pip', 'install', '--upgrade', 'pip']);
-  run(venvBin('python'), ['-m', 'pip', 'install', '-r', path.join(root, 'requirements.txt')]);
   console.log('\nLiteLLM installed. Save the AI Core service key as key.json (see README), then run: npm run llm');
 } else if (action === 'start') {
   const env = loadEnv();
