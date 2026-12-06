@@ -13,6 +13,9 @@ model_list:
   - model_name: gpt-5-mini
     litellm_params:
       model: sap/gpt-5-mini
+  - model_name: gpt-4o-mini
+    litellm_params:
+      model: sap/gpt-4o-mini
   - model_name: gpt-4o
     litellm_params:
       model: sap/gpt-4o
