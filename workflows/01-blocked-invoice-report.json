@@ -1,0 +1,486 @@
+{
+  "id": "sapN8nWf01Report",
+  "name": "01 - Blocked invoice report",
+  "active": false,
+  "nodes": [
+    {
+      "id": "db1e11f5-c3ca-4cf7-853b-52f58bf70c12",
+      "name": "Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        -200
+      ],
+      "parameters": {
+        "content": "## 1. Triggers\nA workflow starts with a **trigger**.\n- *Run manually* is for testing in the editor.\n- *Every weekday 07:00* runs it automatically once the workflow is **published**.\n\nTwo triggers, one flow: same logic, different starts.",
+        "width": 360,
+        "height": 300,
+        "color": 5
+      }
+    },
+    {
+      "id": "45bd40ca-48c3-4435-8c7a-c3e42041cb94",
+      "name": "Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -200
+      ],
+      "parameters": {
+        "content": "## 2. Call S/4HANA\n**HTTP Request** reads blocked invoices from the (mock) OData API:\n`$filter=PaymentBlockingReason eq 'R'`\n\nLogin comes from a **credential**, never typed into the node.\n\n**Split Out** turns `d.results` (1 item with an array) into **one item per invoice**.",
+        "width": 400,
+        "height": 300,
+        "color": 5
+      }
+    },
+    {
+      "id": "3dda39e8-7040-4b19-b549-c9cff219f2c7",
+      "name": "Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        680,
+        -200
+      ],
+      "parameters": {
+        "content": "## 3. Shape the data\n**Edit Fields** keeps only what we need and adds computed fields with **expressions** `{{ }}`:\n- `DaysBlocked` uses `$now` and Luxon dates\n- `Priority` is a JavaScript ternary\n\n**Sort** puts the biggest amounts first.",
+        "width": 400,
+        "height": 300,
+        "color": 5
+      }
+    },
+    {
+      "id": "50884256-481e-4934-8a27-27845b17a57e",
+      "name": "Step 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        -260
+      ],
+      "parameters": {
+        "content": "## 4. Two outputs from one list\nTop: CSV file of all invoices.\nBottom: **Summarize** to totals, then an HTML \"email\" that loops over the sorted list with `$('Sort by amount').all()`.\n\nBoth land in the `outbox` folder.",
+        "width": 480,
+        "height": 220,
+        "color": 5
+      }
+    },
+    {
+      "id": "d87c2fcb-7f53-4f9f-948f-d72b553e3e4a",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        140
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bceaf63f-9c7b-4a38-9eba-09218ae45359",
+      "name": "Every weekday 07:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        340
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "46c418dc-3947-4452-a071-1fb2ae44f4f9",
+      "name": "Get blocked invoices (S/4)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        240
+      ],
+      "parameters": {
+        "url": "http://localhost:4004/sap/opu/odata/sap/API_SUPPLIERINVOICE_PROCESS_SRV/A_SupplierInvoice",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "$filter",
+              "value": "PaymentBlockingReason eq 'R'"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "mockS4BasicAuth01",
+          "name": "Mock S/4HANA (Basic Auth)"
+        }
+      }
+    },
+    {
+      "id": "c0ed986a-bc4f-4ecf-9571-010691a3decf",
+      "name": "Split into items",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        500,
+        240
+      ],
+      "parameters": {
+        "fieldToSplitOut": "d.results",
+        "options": {}
+      }
+    },
+    {
+      "id": "9a9fb0d8-ef82-40a4-ab63-9008dafa02b7",
+      "name": "Keep useful fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        720,
+        240
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "782e8a66-00e0-4da4-8599-e4340a6688a3",
+              "name": "Invoice",
+              "value": "={{ $json.SupplierInvoice }}",
+              "type": "string"
+            },
+            {
+              "id": "622a380b-d3bd-4f93-8bbb-ee2b7300dda3",
+              "name": "SupplierInvoiceRef",
+              "value": "={{ $json.SupplierInvoiceIDByInvcgParty }}",
+              "type": "string"
+            },
+            {
+              "id": "29327c16-7bd9-4f42-acc8-7a0abffbcd42",
+              "name": "Supplier",
+              "value": "={{ $json.InvoicingParty }}",
+              "type": "string"
+            },
+            {
+              "id": "08a0ac60-eca6-40cc-a201-515ef2ce01fe",
+              "name": "PurchaseOrder",
+              "value": "={{ $json.PurchaseOrder }}",
+              "type": "string"
+            },
+            {
+              "id": "418ccc33-e193-42ec-93e2-5173bc5dda00",
+              "name": "GrossAmount",
+              "value": "={{ $json.InvoiceGrossAmount }}",
+              "type": "number"
+            },
+            {
+              "id": "aea5eb4f-ff23-495c-8cb3-3a3025c05778",
+              "name": "Currency",
+              "value": "={{ $json.DocumentCurrency }}",
+              "type": "string"
+            },
+            {
+              "id": "735ddbef-0c75-48b9-a8a8-458b546bed43",
+              "name": "PostingDate",
+              "value": "={{ $json.PostingDate }}",
+              "type": "string"
+            },
+            {
+              "id": "801261bc-304f-444e-8da9-827fe72fd14c",
+              "name": "DaysBlocked",
+              "value": "={{ Math.floor($now.diff(DateTime.fromISO($json.PostingDate), 'days').days) }}",
+              "type": "number"
+            },
+            {
+              "id": "2ae3ffc7-4f4b-4971-b8c8-21743593b93e",
+              "name": "Priority",
+              "value": "={{ $json.InvoiceGrossAmount > 10000 ? 'HIGH' : 'normal' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "99779827-7837-432a-864c-50b032b5e9e9",
+      "name": "Sort by amount",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        940,
+        240
+      ],
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "GrossAmount",
+              "order": "descending"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "989cf4b8-11d5-452a-839a-7650f32d9caf",
+      "name": "Build CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1180,
+        120
+      ],
+      "parameters": {
+        "operation": "csv",
+        "options": {
+          "fileName": "=blocked-invoices-{{ $now.toFormat('yyyy-MM-dd') }}.csv"
+        }
+      }
+    },
+    {
+      "id": "eed85d85-87b7-4f15-9cd7-01dd15af41cd",
+      "name": "Save CSV to outbox",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        120
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=outbox/{{ $binary.data.fileName }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "50b7b201-842c-489d-8f3b-2dcc894a005c",
+      "name": "Totals",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        1180,
+        380
+      ],
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "count",
+              "field": "Invoice"
+            },
+            {
+              "aggregation": "sum",
+              "field": "GrossAmount"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1aed0a77-969c-4e08-92a7-f872d7797ab4",
+      "name": "Write the email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1400,
+        380
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9d7c8685-b360-4080-b46b-bf535a2b8ad5",
+              "name": "fileTag",
+              "value": "=email-blocked-invoices-{{ $now.toFormat('yyyy-MM-dd') }}.html",
+              "type": "string"
+            },
+            {
+              "id": "34033cb8-a87a-4757-a6c5-f33a98e0805f",
+              "name": "html",
+              "value": "=<!doctype html><meta charset=\"utf-8\"><div style=\"font-family:Arial,sans-serif;font-size:14px\"><p style=\"color:#666;border-bottom:1px solid #ccc;padding-bottom:8px\">To: ap-team@example.com<br>Subject: Daily report: {{ $json.count_Invoice }} blocked supplier invoices</p><p>Good morning,</p><p><b>{{ $json.count_Invoice }}</b> supplier invoices worth <b>EUR {{ $json.sum_GrossAmount.toFixed(2) }}</b> are blocked for payment.</p><table border='1' cellpadding='4' style='border-collapse:collapse'><tr><th>Invoice</th><th>Supplier</th><th>PO</th><th>Amount</th><th>Days blocked</th><th>Priority</th></tr>{{ $('Sort by amount').all().map(i => '<tr><td>' + i.json.Invoice + '</td><td>' + i.json.Supplier + '</td><td>' + i.json.PurchaseOrder + '</td><td style=\"text-align:right\">' + i.json.GrossAmount.toFixed(2) + '</td><td>' + i.json.DaysBlocked + '</td><td>' + i.json.Priority + '</td></tr>').join('') }}</table><p>Your n8n bot</p></div>",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f0ebedbd-1c2a-48c8-9014-81c356928c16",
+      "name": "Email to file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1620,
+        380
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "html",
+        "options": {
+          "fileName": "={{ $json.fileTag }}"
+        }
+      }
+    },
+    {
+      "id": "3c8352fd-1d34-4e0b-8a8a-578b9e57e2f4",
+      "name": "Save email to outbox",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1840,
+        380
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=outbox/{{ $binary.data.fileName }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Get blocked invoices (S/4)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every weekday 07:00": {
+      "main": [
+        [
+          {
+            "node": "Get blocked invoices (S/4)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get blocked invoices (S/4)": {
+      "main": [
+        [
+          {
+            "node": "Split into items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split into items": {
+      "main": [
+        [
+          {
+            "node": "Keep useful fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep useful fields": {
+      "main": [
+        [
+          {
+            "node": "Sort by amount",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort by amount": {
+      "main": [
+        [
+          {
+            "node": "Build CSV",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Totals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build CSV": {
+      "main": [
+        [
+          {
+            "node": "Save CSV to outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Totals": {
+      "main": [
+        [
+          {
+            "node": "Write the email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the email": {
+      "main": [
+        [
+          {
+            "node": "Email to file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email to file": {
+      "main": [
+        [
+          {
+            "node": "Save email to outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "sapN8nWf00Error1"
+  },
+  "pinData": {},
+  "tags": []
+}

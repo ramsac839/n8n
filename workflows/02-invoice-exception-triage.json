@@ -1,0 +1,708 @@
+{
+  "id": "sapN8nWf02Triage",
+  "name": "02 - Invoice exception triage (3-way match)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "0616e399-0967-464d-b117-2c24df004918",
+      "name": "Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        -220
+      ],
+      "parameters": {
+        "content": "## 1. One request per item\nn8n runs each node **once per incoming item**.\n13 invoices in, so *Get PO item* calls S/4 **13 times**, each with its own `PurchaseOrder` in the `$filter`.",
+        "width": 400,
+        "height": 240,
+        "color": 5
+      }
+    },
+    {
+      "id": "1918425b-574d-4a51-9056-830873d7a981",
+      "name": "Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        280,
+        -220
+      ],
+      "parameters": {
+        "content": "## 2. Reach back to earlier nodes\n*Get goods receipts* gets the PO response as input, so it reads the PO number from an earlier node:\n`$('Split into items').item.json.PurchaseOrder`\n\n`.item` follows the **paired item** back to the same invoice.",
+        "width": 420,
+        "height": 240,
+        "color": 5
+      }
+    },
+    {
+      "id": "a2339452-d213-410e-b77f-eac8caf61068",
+      "name": "Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        740,
+        -220
+      ],
+      "parameters": {
+        "content": "## 3. Code node = custom logic\nJavaScript does the 3-way match (PO price vs invoice price, GR qty vs invoiced qty) with a 5 % price tolerance.\nUse code when the built-in nodes get clumsy, not by default.",
+        "width": 400,
+        "height": 240,
+        "color": 5
+      }
+    },
+    {
+      "id": "b0897285-12d6-46bc-83ee-f98479c6e6df",
+      "name": "Step 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        -330
+      ],
+      "parameters": {
+        "content": "## 4. Route, enrich, combine\n**Switch** sends each invoice to the team that must act.\nEach branch adds `Owner` and `NextAction`.\n**Merge** (append) joins the branches back into one list for the CSV.\n\nSettings > Error workflow points to *00 - Error handler*.",
+        "width": 440,
+        "height": 280,
+        "color": 5
+      }
+    },
+    {
+      "id": "f513a9c5-6ed4-498d-a59b-dc662cbd9b2b",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "319dec09-abd0-4c82-ab74-26fc63c65e24",
+      "name": "Get blocked invoices (S/4)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        200,
+        200
+      ],
+      "parameters": {
+        "url": "http://localhost:4004/sap/opu/odata/sap/API_SUPPLIERINVOICE_PROCESS_SRV/A_SupplierInvoice",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "$filter",
+              "value": "PaymentBlockingReason eq 'R'"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "mockS4BasicAuth01",
+          "name": "Mock S/4HANA (Basic Auth)"
+        }
+      }
+    },
+    {
+      "id": "edd574c9-03d7-4bee-8d38-a5d4ae7fd6de",
+      "name": "Split into items",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        400,
+        200
+      ],
+      "parameters": {
+        "fieldToSplitOut": "d.results",
+        "options": {}
+      }
+    },
+    {
+      "id": "8c492673-e523-44a6-9e9c-fad32a02b4d7",
+      "name": "Get PO item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        200
+      ],
+      "parameters": {
+        "url": "http://localhost:4004/sap/opu/odata/sap/API_PURCHASEORDER_PROCESS_SRV/A_PurchaseOrderItem",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "$filter",
+              "value": "=PurchaseOrder eq '{{ $json.PurchaseOrder }}'"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "mockS4BasicAuth01",
+          "name": "Mock S/4HANA (Basic Auth)"
+        }
+      }
+    },
+    {
+      "id": "0692fc03-b34b-4f08-94f5-254f25eeeaf0",
+      "name": "Get goods receipts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        200
+      ],
+      "parameters": {
+        "url": "http://localhost:4004/sap/opu/odata/sap/API_MATERIAL_DOCUMENT_SRV/A_MaterialDocumentItem",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "$filter",
+              "value": "=PurchaseOrder eq '{{ $('Split into items').item.json.PurchaseOrder }}'"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "mockS4BasicAuth01",
+          "name": "Mock S/4HANA (Basic Auth)"
+        }
+      }
+    },
+    {
+      "id": "b508117c-57a9-4356-b5d9-f26e6ca7ed28",
+      "name": "3-way match",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Runs once for EACH invoice. Combines data from three earlier nodes (3-way match).\nconst inv = $('Split into items').item.json;          // supplier invoice\nconst po  = $('Get PO item').item.json.d.results[0];  // purchase order item\nconst grs = $json.d.results;                           // goods receipts (this node's input)\n\nconst PRICE_TOLERANCE_PCT = 5;  // like the tolerance key PP in OMR6\n\nconst grQty = grs.reduce((sum, gr) => sum + gr.QuantityInEntryUnit, 0);\nconst priceVariancePct = ((inv.UnitPriceInvoiced - po.NetPriceAmount) / po.NetPriceAmount) * 100;\n\nconst issues = [];\nif (grs.length === 0) issues.push('MISSING_GR');\nelse if (inv.QuantityInPurchaseOrderUnit > grQty) issues.push('QUANTITY');\nif (Math.abs(priceVariancePct) > PRICE_TOLERANCE_PCT) issues.push('PRICE');\n\nreturn {\n  json: {\n    Invoice: inv.SupplierInvoice,\n    Supplier: inv.InvoicingParty,\n    PurchaseOrder: po.PurchaseOrder,\n    Material: po.Material,\n    POPrice: po.NetPriceAmount,\n    InvoicePrice: inv.UnitPriceInvoiced,\n    PriceVariancePct: Math.round(priceVariancePct * 10) / 10,\n    OrderedQty: po.OrderQuantity,\n    ReceivedQty: grQty,\n    InvoicedQty: inv.QuantityInPurchaseOrderUnit,\n    GrossAmount: inv.InvoiceGrossAmount,\n    Issues: issues.join(', ') || 'none',\n    Cause: issues.length === 0 ? 'NO_VARIANCE' : issues.length > 1 ? 'MULTIPLE' : issues[0],\n  },\n};"
+      }
+    },
+    {
+      "id": "9c92dc6d-eb51-4938-b03b-95e664ab12d2",
+      "name": "Route by cause",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1220,
+        180
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5ebf7670-4f43-40d1-afcc-43d9a81f875f",
+                    "leftValue": "={{ $json.Cause }}",
+                    "rightValue": "PRICE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Price"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "658fdb92-2ea4-44f5-9ad9-d97887c37fae",
+                    "leftValue": "={{ $json.Cause }}",
+                    "rightValue": "QUANTITY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Quantity"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ecb557c1-8fe8-4bef-baad-a8dd9d164ae4",
+                    "leftValue": "={{ $json.Cause }}",
+                    "rightValue": "MISSING_GR",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Missing GR"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a7924ef7-960a-4b6b-bcdc-b7583f589dff",
+                    "leftValue": "={{ $json.Cause }}",
+                    "rightValue": "MULTIPLE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Multiple"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "No variance"
+        }
+      }
+    },
+    {
+      "id": "bddc300c-64d4-4d93-a8b2-e6ed780908a9",
+      "name": "Buyer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        -20
+      ],
+      "parameters": {
+        "includeOtherFields": true,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1f70edd1-2cea-43ff-af9c-615f31e040e3",
+              "name": "Owner",
+              "value": "Purchasing (buyer)",
+              "type": "string"
+            },
+            {
+              "id": "0c1ba78e-9b1f-48f0-80ad-087a5afbbb10",
+              "name": "NextAction",
+              "value": "=Confirm price {{ $json.InvoicePrice }} with supplier or update PO price {{ $json.POPrice }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "152ef898-f985-4bbb-ba89-bc6077c77538",
+      "name": "Warehouse (qty)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        120
+      ],
+      "parameters": {
+        "includeOtherFields": true,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b00affa8-21c9-4845-9b98-302125da885d",
+              "name": "Owner",
+              "value": "Warehouse",
+              "type": "string"
+            },
+            {
+              "id": "d2a4d554-c529-447b-9985-21b592bd5e13",
+              "name": "NextAction",
+              "value": "=Check delivery: invoiced {{ $json.InvoicedQty }}, received {{ $json.ReceivedQty }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "da893ead-d0f9-49bc-812f-35e7e206b708",
+      "name": "Warehouse (GR)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        260
+      ],
+      "parameters": {
+        "includeOtherFields": true,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "107e261c-124d-4a0e-843a-f3e0da1e83fd",
+              "name": "Owner",
+              "value": "Warehouse",
+              "type": "string"
+            },
+            {
+              "id": "5d5a4169-ba8e-4579-979a-8bd6e97329bd",
+              "name": "NextAction",
+              "value": "=Post goods receipt (MIGO, mvt 101) for PO {{ $json.PurchaseOrder }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4cce4d69-2d9d-4f00-9309-e3e014a497e6",
+      "name": "AP clerk",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        400
+      ],
+      "parameters": {
+        "includeOtherFields": true,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e2bafada-e758-4756-8840-3becb33f3f44",
+              "name": "Owner",
+              "value": "Accounts payable",
+              "type": "string"
+            },
+            {
+              "id": "36ee98ee-4412-435b-8169-f847ea4593e8",
+              "name": "NextAction",
+              "value": "Several variances: review with buyer and warehouse",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "15f31ebb-c357-4ee4-bee3-7492fbf68e46",
+      "name": "Release candidate",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        540
+      ],
+      "parameters": {
+        "includeOtherFields": true,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f7ed0778-86ae-45cc-afaf-d5227e9d6a75",
+              "name": "Owner",
+              "value": "Accounts payable",
+              "type": "string"
+            },
+            {
+              "id": "6216ee72-98d5-41a8-ab29-d641535636f8",
+              "name": "NextAction",
+              "value": "No variance found: release the invoice (MRBR)",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "99547ef0-5249-44a7-877a-db23ab667401",
+      "name": "Combine",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1720,
+        260
+      ],
+      "parameters": {
+        "numberInputs": 5
+      }
+    },
+    {
+      "id": "524e7cb9-55b9-4c24-9a04-5bcee42d1db8",
+      "name": "Build CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1940,
+        260
+      ],
+      "parameters": {
+        "operation": "csv",
+        "options": {
+          "fileName": "=invoice-triage-{{ $now.toFormat('yyyy-MM-dd') }}.csv"
+        }
+      }
+    },
+    {
+      "id": "8dfabc7e-e768-4970-8507-70b667da0b79",
+      "name": "Save CSV to outbox",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        2160,
+        260
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=outbox/{{ $binary.data.fileName }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Get blocked invoices (S/4)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get blocked invoices (S/4)": {
+      "main": [
+        [
+          {
+            "node": "Split into items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split into items": {
+      "main": [
+        [
+          {
+            "node": "Get PO item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get PO item": {
+      "main": [
+        [
+          {
+            "node": "Get goods receipts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get goods receipts": {
+      "main": [
+        [
+          {
+            "node": "3-way match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3-way match": {
+      "main": [
+        [
+          {
+            "node": "Route by cause",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by cause": {
+      "main": [
+        [
+          {
+            "node": "Buyer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Warehouse (qty)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Warehouse (GR)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AP clerk",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release candidate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buyer": {
+      "main": [
+        [
+          {
+            "node": "Combine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Warehouse (qty)": {
+      "main": [
+        [
+          {
+            "node": "Combine",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Warehouse (GR)": {
+      "main": [
+        [
+          {
+            "node": "Combine",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "AP clerk": {
+      "main": [
+        [
+          {
+            "node": "Combine",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Release candidate": {
+      "main": [
+        [
+          {
+            "node": "Combine",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Combine": {
+      "main": [
+        [
+          {
+            "node": "Build CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build CSV": {
+      "main": [
+        [
+          {
+            "node": "Save CSV to outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "sapN8nWf00Error1"
+  },
+  "pinData": {},
+  "tags": []
+}

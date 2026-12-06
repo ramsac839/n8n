@@ -1,0 +1,23 @@
+{
+  "name": "sap-n8n-course",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hands-on n8n course for SAP functional consultants: local n8n, a mock S/4HANA API, and four SAP-flavoured workflows.",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "start": "concurrently -k -n n8n,s4 -c magenta,cyan \"node scripts/n8n.mjs start\" \"node scripts/mock-s4.mjs\"",
+    "n8n": "node scripts/n8n.mjs",
+    "mock-s4": "node scripts/mock-s4.mjs",
+    "llm:install": "node scripts/llm.mjs install",
+    "llm": "node scripts/llm.mjs start",
+    "reset": "node scripts/setup.mjs --reset"
+  },
+  "dependencies": {
+    "concurrently": "10.1.0",
+    "n8n": "2.50.7"
+  }
+}

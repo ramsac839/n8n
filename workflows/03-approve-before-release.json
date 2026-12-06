@@ -1,0 +1,602 @@
+{
+  "id": "sapN8nWf03Approv",
+  "name": "03 - Approve before release (human in the loop)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "ee420fcf-d4c8-4f72-b1db-2a29655ae0bb",
+      "name": "Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        -240
+      ],
+      "parameters": {
+        "content": "## 1. A form starts the flow\n**Form Trigger** gives you a web form with no code. Click *Execute workflow* and the test form opens.\nTry `5105600302` (blocked) and `5105600301` (not blocked).",
+        "width": 400,
+        "height": 220,
+        "color": 5
+      }
+    },
+    {
+      "id": "3a9c4f15-b507-4a4a-9c54-e7e0fd3ed476",
+      "name": "Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        280,
+        -240
+      ],
+      "parameters": {
+        "content": "## 2. Check before acting\nRead the invoice from S/4 by its key.\n**IF** splits the flow: only blocked invoices go to approval. The HTTP node is set to *continue on error*, so an unknown invoice number goes to the \"no\" branch.",
+        "width": 400,
+        "height": 220,
+        "color": 5
+      }
+    },
+    {
+      "id": "940822af-5e55-46c1-9998-63dee6bb6287",
+      "name": "Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        -240
+      ],
+      "parameters": {
+        "content": "## 3. Human in the loop\nThe approval \"email\" in `outbox` has **Approve** / **Reject** links built from `$execution.resumeUrl`.\n**Wait** pauses the run (for hours or days, nothing is running) until the approver clicks one. The link carries `&decision=...`, read later as `$json.query.decision`.",
+        "width": 440,
+        "height": 220,
+        "color": 5
+      }
+    },
+    {
+      "id": "7b7e040d-d5e0-49c2-bb3b-3322b7b6ba11",
+      "name": "Step 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        -240
+      ],
+      "parameters": {
+        "content": "## 4. Act in S/4\nApproved: **POST** the `Release` action to S/4, then confirm to the requester.\nRejected: tell the requester why.\nAll emails end in one shared \"file\" path.",
+        "width": 420,
+        "height": 220,
+        "color": 5
+      }
+    },
+    {
+      "id": "566630b1-92fe-48d5-8137-f8a63097787e",
+      "name": "Release request form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "formTitle": "Request release of a blocked supplier invoice",
+        "formDescription": "Accounts payable will review your request.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Supplier invoice",
+              "placeholder": "5105600302",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Your email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Why should it be released?",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Thanks! Your request is with the AP approver. Check the outbox folder for the emails."
+            }
+          }
+        }
+      },
+      "webhookId": "ff2a021c-ff34-4e50-a661-75a8803fbb54"
+    },
+    {
+      "id": "ad90a8e5-e254-4549-aa61-6b80a8944f53",
+      "name": "Get invoice (S/4)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        200
+      ],
+      "parameters": {
+        "url": "=http://localhost:4004/sap/opu/odata/sap/API_SUPPLIERINVOICE_PROCESS_SRV/A_SupplierInvoice(SupplierInvoice='{{ $json['Supplier invoice'].trim() }}',FiscalYear='2026')",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "mockS4BasicAuth01",
+          "name": "Mock S/4HANA (Basic Auth)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "6eb5a521-f968-41d0-ad76-ab3b4739ef58",
+      "name": "Blocked for payment?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3eaadc97-0e67-4e67-95e8-68598531e2be",
+              "leftValue": "={{ $json.d?.PaymentBlockingReason }}",
+              "rightValue": "R",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8d732cd8-4cd5-4400-99cd-a4c18112c5d6",
+      "name": "Approval request email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        680,
+        80
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "97faef02-69a4-4993-aefb-671deabe24e9",
+              "name": "fileTag",
+              "value": "=approval-request-{{ $('Get invoice (S/4)').item.json.d.SupplierInvoice }}-exec{{ $execution.id }}.html",
+              "type": "string"
+            },
+            {
+              "id": "26305381-9bd5-48c3-818a-24d8eaed4465",
+              "name": "html",
+              "value": "=<!doctype html><meta charset=\"utf-8\"><div style=\"font-family:Arial,sans-serif;font-size:14px\"><p style=\"color:#666;border-bottom:1px solid #ccc;padding-bottom:8px\">To: ap-approver@example.com<br>Subject: Please approve release of invoice {{ $('Get invoice (S/4)').item.json.d.SupplierInvoice }}</p><p>{{ $('Release request form').item.json['Your email'] }} asks to release supplier invoice <b>{{ $('Get invoice (S/4)').item.json.d.SupplierInvoice }}</b> (supplier {{ $('Get invoice (S/4)').item.json.d.InvoicingParty }}, EUR {{ $('Get invoice (S/4)').item.json.d.InvoiceGrossAmount }}, PO {{ $('Get invoice (S/4)').item.json.d.PurchaseOrder }}).</p><p>Reason: <i>{{ $('Release request form').item.json['Why should it be released?'] }}</i></p><p><a href=\"{{ $execution.resumeUrl }}&decision=Approve\" style=\"background:#107e3e;color:#fff;padding:8px 14px;text-decoration:none;border-radius:4px\">Approve</a> &nbsp; <a href=\"{{ $execution.resumeUrl }}&decision=Reject\" style=\"background:#bb0000;color:#fff;padding:8px 14px;text-decoration:none;border-radius:4px\">Reject</a></p></div>",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "eceddea5-3095-42eb-b308-94d6e29bff4d",
+      "name": "Approval email to file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        80
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "html",
+        "options": {
+          "fileName": "={{ $json.fileTag }}"
+        }
+      }
+    },
+    {
+      "id": "0ce9ade3-9aeb-470d-924b-4b37cb7ef65c",
+      "name": "Save approval email",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        80
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=outbox/{{ $binary.data.fileName }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "0bd84e54-c468-4480-87b9-142f7082ccca",
+      "name": "Wait for approver",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1340,
+        80
+      ],
+      "parameters": {
+        "resume": "webhook",
+        "responseMode": "onReceived",
+        "limitWaitTime": true,
+        "resumeAmount": 3,
+        "resumeUnit": "days",
+        "options": {}
+      },
+      "webhookId": "8e764398-21c4-428e-bbc6-43c8da440c5e"
+    },
+    {
+      "id": "8251ac06-b5b3-4fef-9b7e-99ba07ef6e4a",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1780,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "64e0f9e5-ac79-4fb3-a887-4b6a81dea57c",
+              "leftValue": "={{ $('Wait for approver').item.json.query.decision }}",
+              "rightValue": "Approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "400a6523-125d-4a72-8b6d-322fc583b69a",
+      "name": "Release invoice (S/4)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2000,
+        -40
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://localhost:4004/sap/opu/odata/sap/API_SUPPLIERINVOICE_PROCESS_SRV/Release",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "SupplierInvoice",
+              "value": "='{{ $('Get invoice (S/4)').item.json.d.SupplierInvoice }}'"
+            },
+            {
+              "name": "FiscalYear",
+              "value": "='{{ $('Get invoice (S/4)').item.json.d.FiscalYear }}'"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "mockS4BasicAuth01",
+          "name": "Mock S/4HANA (Basic Auth)"
+        }
+      }
+    },
+    {
+      "id": "a8726620-2610-4d67-9de6-afbf868168b8",
+      "name": "Released email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2220,
+        -40
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8f3b67f1-c77b-455c-b8df-a448d254e906",
+              "name": "fileTag",
+              "value": "=released-{{ $('Get invoice (S/4)').item.json.d.SupplierInvoice }}.html",
+              "type": "string"
+            },
+            {
+              "id": "c124ce22-a4b5-4dc6-87d8-98c179c646fd",
+              "name": "html",
+              "value": "=<!doctype html><meta charset=\"utf-8\"><div style=\"font-family:Arial,sans-serif;font-size:14px\"><p style=\"color:#666;border-bottom:1px solid #ccc;padding-bottom:8px\">To: {{ $('Release request form').item.json['Your email'] }}<br>Subject: Invoice {{ $('Get invoice (S/4)').item.json.d.SupplierInvoice }} released</p><p>Good news: {{ $json.d.Release.Message }}.</p></div>",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "06aac5ee-3b54-42ee-aeb6-e4ce51a5ff2e",
+      "name": "Rejected email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2220,
+        160
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "73181f8e-e95c-4b62-9e47-7e5addfc6a66",
+              "name": "fileTag",
+              "value": "=rejected-{{ $('Get invoice (S/4)').item.json.d.SupplierInvoice }}.html",
+              "type": "string"
+            },
+            {
+              "id": "80323faf-5cb4-439e-9e7a-4966bb20f467",
+              "name": "html",
+              "value": "=<!doctype html><meta charset=\"utf-8\"><div style=\"font-family:Arial,sans-serif;font-size:14px\"><p style=\"color:#666;border-bottom:1px solid #ccc;padding-bottom:8px\">To: {{ $('Release request form').item.json['Your email'] }}<br>Subject: Invoice {{ $('Get invoice (S/4)').item.json.d.SupplierInvoice }} stays blocked</p><p>The AP approver rejected your request. Please contact accounts payable for details.</p></div>",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bb6998cc-80a8-4b77-bf16-b8fe4c5358f5",
+      "name": "Not blocked email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        680,
+        340
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b7055c15-c7d0-4902-92e9-6cc585207012",
+              "name": "fileTag",
+              "value": "=not-blocked-{{ $('Release request form').item.json['Supplier invoice'] }}.html",
+              "type": "string"
+            },
+            {
+              "id": "b11b2b8b-b3a6-4cf7-ab57-83cb09003303",
+              "name": "html",
+              "value": "=<!doctype html><meta charset=\"utf-8\"><div style=\"font-family:Arial,sans-serif;font-size:14px\"><p style=\"color:#666;border-bottom:1px solid #ccc;padding-bottom:8px\">To: {{ $('Release request form').item.json['Your email'] }}<br>Subject: Invoice {{ $('Release request form').item.json['Supplier invoice'] }}: nothing to release</p><p>Invoice {{ $('Release request form').item.json['Supplier invoice'] }} is not blocked for payment, or it does not exist in S/4.</p></div>",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a8874f59-b0e4-4053-b283-480d3eb6c928",
+      "name": "Email to file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        2440,
+        340
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "html",
+        "options": {
+          "fileName": "={{ $json.fileTag }}"
+        }
+      }
+    },
+    {
+      "id": "21ee49bb-f1c6-4e00-85f6-f466a3afea9b",
+      "name": "Save email to outbox",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        2660,
+        340
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=outbox/{{ $binary.data.fileName }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Release request form": {
+      "main": [
+        [
+          {
+            "node": "Get invoice (S/4)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get invoice (S/4)": {
+      "main": [
+        [
+          {
+            "node": "Blocked for payment?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Blocked for payment?": {
+      "main": [
+        [
+          {
+            "node": "Approval request email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not blocked email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval request email": {
+      "main": [
+        [
+          {
+            "node": "Approval email to file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval email to file": {
+      "main": [
+        [
+          {
+            "node": "Save approval email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save approval email": {
+      "main": [
+        [
+          {
+            "node": "Wait for approver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for approver": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Release invoice (S/4)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejected email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release invoice (S/4)": {
+      "main": [
+        [
+          {
+            "node": "Released email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Released email": {
+      "main": [
+        [
+          {
+            "node": "Email to file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rejected email": {
+      "main": [
+        [
+          {
+            "node": "Email to file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not blocked email": {
+      "main": [
+        [
+          {
+            "node": "Email to file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email to file": {
+      "main": [
+        [
+          {
+            "node": "Save email to outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "sapN8nWf00Error1"
+  },
+  "pinData": {},
+  "tags": []
+}

@@ -1,0 +1,29 @@
+# LiteLLM proxy: exposes SAP AI Core (Generative AI Hub) as an OpenAI-compatible API
+# on http://localhost:4000/v1 so n8n's "OpenAI Chat Model" node can use it.
+# Credentials come from key.json / .env (AICORE_SERVICE_KEY_FILE, AICORE_RESOURCE_GROUP, LITELLM_MASTER_KEY).
+# Models below are the ones deployed in the training AI Core resource group.
+# model_name = the name n8n uses; litellm_params.model = sap/<model name in your AI Core resource group>.
+model_list:
+  - model_name: gpt-5
+    litellm_params:
+      model: sap/gpt-5
+  - model_name: gpt-5-mini
+    litellm_params:
+      model: sap/gpt-5-mini
+  - model_name: gpt-4o
+    litellm_params:
+      model: sap/gpt-4o
+  - model_name: claude-sonnet
+    litellm_params:
+      model: sap/anthropic--claude-4.6-sonnet
+  - model_name: gemini-2.5-flash
+    litellm_params:
+      model: sap/gemini-2.5-flash
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  drop_params: true
+  # Fixes n8n -> SAP AI Core message format differences (see litellm_hooks.py)
+  callbacks: litellm_hooks.proxy_handler_instance

@@ -1,0 +1,135 @@
+{
+  "id": "sapN8nWf00Error1",
+  "name": "00 - Error handler (writes error report)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "b60e8f9a-2270-4f47-b394-4b5005aa1371",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -120
+      ],
+      "parameters": {
+        "content": "## Error handler\nAny course workflow that names this one under **Settings > Error workflow** lands here when a production (scheduled / published) run fails.\n\nIt writes an error report to the `outbox` folder. In real life you would send a Teams/Slack message or open a ServiceNow ticket.",
+        "width": 420,
+        "height": 220,
+        "color": 7
+      }
+    },
+    {
+      "id": "3d70b931-d310-4038-b2d0-97b668c44f3e",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        160
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7499ddfd-43a3-4908-aa15-c00033b69e85",
+      "name": "Describe the error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        160
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3b45a0a2-0d3c-4671-acba-3c6c45f5e9bd",
+              "name": "fileTag",
+              "value": "=ERROR-{{ $now.toFormat('yyyyMMdd-HHmmss') }}.html",
+              "type": "string"
+            },
+            {
+              "id": "7e805b88-de2f-42c3-96fc-09e1396937a2",
+              "name": "html",
+              "value": "=<!doctype html><meta charset=\"utf-8\"><div style=\"font-family:Arial,sans-serif;font-size:14px\"><p style=\"color:#666;border-bottom:1px solid #ccc;padding-bottom:8px\">To: ap-automation-support@example.com<br>Subject: Workflow failed: {{ $json.workflow.name }}</p><h3>Workflow <b>{{ $json.workflow.name }}</b> failed</h3><p>Node: <b>{{ $json.execution.lastNodeExecuted }}</b></p><p>Error: <code>{{ $json.execution.error.message }}</code></p><p>Execution: {{ $json.execution.url }}</p></div>",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "46198f3d-d412-4a69-a117-6fb68325e854",
+      "name": "Error report to file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        160
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "html",
+        "options": {
+          "fileName": "={{ $json.fileTag }}"
+        }
+      }
+    },
+    {
+      "id": "6dcb4bb8-cbcb-477e-a7d4-a11180b375fc",
+      "name": "Save to outbox",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        660,
+        160
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=outbox/{{ $binary.data.fileName }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Describe the error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Describe the error": {
+      "main": [
+        [
+          {
+            "node": "Error report to file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error report to file": {
+      "main": [
+        [
+          {
+            "node": "Save to outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}

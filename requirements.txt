@@ -1,0 +1,3 @@
+# Python dependencies for the LLM gateway (LiteLLM proxy in front of SAP AI Core).
+# Installed into a local .venv by: npm run llm:install
+litellm[proxy]==1.112.2

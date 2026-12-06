@@ -1,0 +1,13 @@
+node_modules/
+.venv/
+.n8n/
+.env
+outbox/*
+!outbox/.gitkeep
+*.log
+
+# Secrets and local caches
+**/key.json
+*.key.json
+.cache/
+__pycache__/
